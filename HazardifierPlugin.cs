@@ -14,7 +14,7 @@ using System.Collections.Generic;
 
 namespace DrakiaXYZ.Hazardifier
 {
-    [BepInPlugin("xyz.drakia.hazardifier", "DrakiaXYZ-Hazardifier", "1.2.0")]
+    [BepInPlugin("xyz.drakia.hazardifier", "DrakiaXYZ-Hazardifier", "1.3.0")]
     public class HazardifierPlugin : BaseUnityPlugin
     {
         private const string LaserBundlePath = "assets/systems/effects/laserbeam/laser.bundle";
