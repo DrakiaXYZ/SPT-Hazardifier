@@ -25,7 +25,7 @@ namespace DrakiaXYZ.Hazardifier.Patches
             var minePosition = __instance.gameObject.transform.position + (Vector3.up * 0.2f);
             var colliderPosition = other.bounds.center;
 
-            if (Physics.Linecast(minePosition, colliderPosition, LayerMaskClass.HighPolyWithTerrainMask))
+            if (Physics.Linecast(minePosition, colliderPosition, LayersMaskController.HighPolyWithTerrainMask))
             {
                 // Line of sight blocked, skip original
                 __result = true;

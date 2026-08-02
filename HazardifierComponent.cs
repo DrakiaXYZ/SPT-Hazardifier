@@ -3,15 +3,10 @@ using BepInEx.Logging;
 using Comfort.Common;
 using EFT;
 using EFT.Ballistics;
-using HarmonyLib;
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 using DrakiaXYZ.Hazardifier.Utils;
-using SPT.Reflection.Utils;
-using System.Linq;
-using System.Collections;
 
 namespace DrakiaXYZ.Hazardifier
 {
@@ -22,35 +17,6 @@ namespace DrakiaXYZ.Hazardifier
         public static GameObject MineTemplateAprilFoolsPrefab;
 
         private GameWorld GameWorld;
-
-        private static FieldInfo _mineDataField;
-        private static FieldInfo _aiCoverPointsField;
-        private static FieldInfo _groupPointWallDirectionField;
-        private static FieldInfo _groupPointCoverTypeField;
-        private static FieldInfo _groupPointNeighborTypeField;
-        private static FieldInfo _localGameBotsControllerField;
-
-        private static PropertyInfo _botsControllerCoverProperty;
-        private static PropertyInfo _groupPointPositionProperty;
-
-        static HazardifierComponent()
-        {
-            Type aiCoversType = PatchConstants.EftTypes.SingleOrDefault(x => x.Name == "AICoversData");
-            Type groupPointType = PatchConstants.EftTypes.SingleOrDefault(x => x.Name == "GroupPoint");
-            if (aiCoversType != null && groupPointType != null)
-            {
-                Type localGameType = PatchConstants.EftTypes.SingleOrDefault(x => x.Name == "LocalGame");
-                _localGameBotsControllerField = AccessTools.Field(localGameType, "botsController_0");
-                _botsControllerCoverProperty = AccessTools.Property(typeof(BotsController), "CoversData");
-                _aiCoverPointsField = AccessTools.Field(aiCoversType, "Points");
-                _groupPointPositionProperty = AccessTools.Property(groupPointType, "Position");
-                _groupPointWallDirectionField = AccessTools.Field(groupPointType, "WallDirection");
-                _groupPointCoverTypeField = AccessTools.Field(groupPointType, "CoverType");
-                _groupPointNeighborTypeField = AccessTools.Field(groupPointType, "PointWithNeighborType");
-            }
-
-            _mineDataField = AccessTools.Field(typeof(MineDirectional), "_mineData");
-        }
 
         private HazardifierComponent()
         {
@@ -84,7 +50,7 @@ namespace DrakiaXYZ.Hazardifier
                 // Add our own custom mines
                 List<MinePoint> minePoints = GetPositions();
 
-                // Add ambush points to a random selection of 5-15% of ambush points
+                // Add mine points to the configured amount the user has chosen
                 var mineCount = Math.Min(getMineCount(mapName), minePoints.Count);
                 for (int i = 0; i < mineCount; i++)
                 {
@@ -150,20 +116,20 @@ namespace DrakiaXYZ.Hazardifier
         private List<MinePoint> GetPositions()
         {
             var botGame = Singleton<IBotGame>.Instance;
-            var botsController = _localGameBotsControllerField.GetValue(botGame);
-            var aiCoversData = _botsControllerCoverProperty.GetValue(botsController);
-            var pointsList = (IList)_aiCoverPointsField.GetValue(aiCoversData);
+            var botsController = botGame.BotsController;
+            var aiCoversData = botsController.CoversData;
+            var pointsList = aiCoversData.Points;
 
             var minePoints = new List<MinePoint>();
             foreach (var point in pointsList)
             {
-                if ((CoverType)_groupPointCoverTypeField.GetValue(point) == CoverType.Wall &&
-                    (PointWithNeighborType)_groupPointNeighborTypeField.GetValue(point) == PointWithNeighborType.ambush)
+                if (point.CoverType == CoverType.Wall &&
+                    point.PointWithNeighborType == PointWithNeighborType.ambush)
                 {
                     minePoints.Add(new MinePoint()
                     {
-                        Position = (Vector3)_groupPointPositionProperty.GetValue(point),
-                        ToWallVector = (Vector3)_groupPointWallDirectionField.GetValue(point)
+                        Position = point.Position,
+                        ToWallVector = point.WallDirection
                     });
                 }
             }
@@ -205,11 +171,10 @@ namespace DrakiaXYZ.Hazardifier
 
         private void ReplaceMine(MineDirectional originalMine)
         {
-            var mineSettings = (MineDirectional.MineSettings)_mineDataField.GetValue(originalMine);
             var newMine = AddMine(originalMine.transform.position, originalMine.transform.rotation);
             if (newMine != null)
             {
-                _mineDataField.SetValue(newMine, mineSettings);
+                newMine._mineData = originalMine._mineData;
                 Destroy(originalMine.gameObject);
             }
         }
@@ -231,7 +196,7 @@ namespace DrakiaXYZ.Hazardifier
             }
         }
 
-        private void OnMineShot(DamageInfoStruct damage)
+        private void OnMineShot(DamageInfo damage)
         {
             var mine = damage.HittedBallisticCollider.GetComponentInParent<MineDirectional>();
             mine.Explosion();
