@@ -1,5 +1,4 @@
-﻿#if !UNITY_EDITOR
-using SPT.Reflection.Patching;
+﻿using SPTushonka.Reflection.Patching;
 using HarmonyLib;
 using System.Reflection;
 using UnityEngine;
@@ -10,13 +9,7 @@ namespace DrakiaXYZ.Hazardifier.Patches
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.FirstMethod(typeof(MineDirectional), method =>
-            {
-                return (
-                    !method.Name.StartsWith("On") && 
-                    method.GetParameters().Length == 1 && 
-                    method.GetParameters()[0].ParameterType == typeof(Collider));
-            });
+            return AccessTools.Method(typeof(MineDirectional), nameof(MineDirectional.ShouldIgnore));
         }
 
         [PatchPrefix]
@@ -36,4 +29,3 @@ namespace DrakiaXYZ.Hazardifier.Patches
         }
     }
 }
-#endif

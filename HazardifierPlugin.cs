@@ -1,80 +1,35 @@
-﻿#if !UNITY_EDITOR
-using SPT.Reflection.Patching;
-using BepInEx;
-using EFT;
-using System.IO;
-using System;
-using System.Reflection;
-using UnityEngine;
-using Comfort.Common;
-using System.Threading.Tasks;
-using DrakiaXYZ.Hazardifier.Utils;
+﻿using BepInEx;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using DrakiaXYZ.Hazardifier.Patches;
-using System.Collections.Generic;
+using DrakiaXYZ.Hazardifier.Utils;
+using EFT;
+using HarmonyLib;
+using SPTushonka.Reflection.Il2Cpp;
+using SPTushonka.Reflection.Patching;
+using System.Reflection;
 
 namespace DrakiaXYZ.Hazardifier
 {
-    [BepInPlugin("xyz.drakia.hazardifier", "DrakiaXYZ-Hazardifier", "1.4.0")]
-    public class HazardifierPlugin : BaseUnityPlugin
+    [BepInPlugin("xyz.drakia.hazardifier", "DrakiaXYZ-Hazardifier", "1.5.0")]
+    [BepInDependency("com.sptushonka.core", "~5.0.0")]
+    public class HazardifierPlugin : BasePlugin
     {
-        private const string LaserBundlePath = "assets/systems/effects/laserbeam/laser.bundle";
-        private const string CookieBundlePath = "assets/content/textures/holemanager/glow_particle_bright.bundle";
-        public static string PluginFolder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+        internal static ManualLogSource LogSource { get; private set; }
 
-        private bool _loaded = false;
-
-        private void Awake()
+        public override void Load()
         {
+            LogSource = Log;
             Settings.Init(Config);
+
+            // The mine prefabs contain a MineInteractiveObject. The bundle references it as part of Assembly-CSharp, which only
+            // resolves to our class if it's registered in IL2CPP before the bundle is loaded
+            Il2CppInjection.RegisterAll(typeof(HazardifierPlugin).Assembly, Log);
+            AddComponent<AssetLoaderComponent>();
 
             new HazardifierPatch().Enable();
             new MineTriggerRaycastPatch().Enable();
             new MineInteractivePatch().Enable();
-        }
-
-        async private void Update()
-        {
-            if (!_loaded && Singleton<ObjectsFactory>.Instance != null)
-            {
-                Logger.LogInfo("PoolManager Available, loading assets");
-                _loaded = true;
-                await LoadAssets();
-            }
-        }
-
-        async private Task LoadAssets()
-        {
-            var bundlePath = Path.Combine(PluginFolder, "minetemplate.bundle");
-            var bundle = AssetBundle.LoadFromFile(bundlePath);
-            if (bundle == null)
-            {
-                throw new Exception($"Error loading bundle: {bundlePath}");
-            }
-
-            HazardifierComponent.MineTemplatePrefab = AssetUtils.LoadAsset<GameObject>(bundle, "Assets/Prefabs/MineTemplate.prefab");
-            HazardifierComponent.MineTemplateAprilFoolsPrefab = AssetUtils.LoadAsset<GameObject>(bundle, "Assets/Prefabs/MineTemplateAprilFools.prefab");
-            if (HazardifierComponent.MineTemplatePrefab == null || HazardifierComponent.MineTemplateAprilFoolsPrefab == null)
-            {
-                throw new Exception("Error loading MineTemplatePrefab");
-            }
-
-            // Load laser assets
-            await AssetUtils.Retain(LaserBundlePath);
-            await AssetUtils.Retain(CookieBundlePath);
-            Material BeamMaterial = AssetUtils.GetAsset<Material>(LaserBundlePath, "LaserBeam");
-            Material PointMaterial = AssetUtils.GetAsset<Material>(LaserBundlePath, "LaserPoint");
-            Texture2D CookieTexture = AssetUtils.GetAsset<Texture2D>(CookieBundlePath, "glow_particle_bright");
-
-            // Setup the laser beam on the template
-            List<LaserBeam> lasers = new List<LaserBeam>();
-            lasers.AddRange(HazardifierComponent.MineTemplatePrefab.GetComponentsInChildren<LaserBeam>());
-            lasers.AddRange(HazardifierComponent.MineTemplateAprilFoolsPrefab.GetComponentsInChildren<LaserBeam>());
-            foreach (var laser in lasers)
-            {
-                laser.BeamMaterial = BeamMaterial;
-                laser.PointMaterial = PointMaterial;
-                laser.Cookie = CookieTexture;
-            }
         }
     }
 
@@ -82,7 +37,7 @@ namespace DrakiaXYZ.Hazardifier
     {
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(GameWorld).GetMethod(nameof(GameWorld.OnGameStarted));
+            return AccessTools.Method(typeof(GameWorld), nameof(GameWorld.OnGameStarted));
         }
 
         [PatchPrefix]
@@ -92,4 +47,3 @@ namespace DrakiaXYZ.Hazardifier
         }
     }
 }
-#endif

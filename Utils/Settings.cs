@@ -1,5 +1,4 @@
-﻿#if !UNITY_EDITOR
-using BepInEx.Configuration;
+﻿using BepInEx.Configuration;
 using System.Collections.Generic;
 
 namespace DrakiaXYZ.Hazardifier.Utils
@@ -29,6 +28,8 @@ namespace DrakiaXYZ.Hazardifier.Utils
         public static ConfigEntry<int> LighthouseClaymoreAmount;
         public static ConfigEntry<int> ShorelineClaymoreAmount;
         public static ConfigEntry<int> LabsClaymoreAmount;
+        public static ConfigEntry<int> IcebreakerClaymoreAmount;
+        public static ConfigEntry<int> TerminalClaymoreAmount;
 
         public static List<ConfigEntryBase> ConfigEntries = new List<ConfigEntryBase>();
 
@@ -121,6 +122,14 @@ namespace DrakiaXYZ.Hazardifier.Utils
                     "The amount of new claymores on Ground Zero. Higher = higher performance hit",
                     new AcceptableValueRange<int>(0, 500),
                     new ConfigurationManagerAttributes { })));
+            ConfigEntries.Add(IcebreakerClaymoreAmount = Config.Bind(
+                MapSettings,
+                "Icebreaker Claymore Count",
+                75,
+                new ConfigDescription(
+                    "The amount of new claymores on Icebreaker. Higher = higher performance hit",
+                    new AcceptableValueRange<int>(0, 500),
+                    new ConfigurationManagerAttributes { })));
             ConfigEntries.Add(InterchangeClaymoreAmount = Config.Bind(
                 MapSettings,
                 "Interchange Claymore Count",
@@ -169,6 +178,14 @@ namespace DrakiaXYZ.Hazardifier.Utils
                     "The amount of new claymores on Streets. Higher = higher performance hit",
                     new AcceptableValueRange<int>(0, 500),
                     new ConfigurationManagerAttributes { })));
+            ConfigEntries.Add(TerminalClaymoreAmount = Config.Bind(
+                MapSettings,
+                "Terminal Claymore Count",
+                75,
+                new ConfigDescription(
+                    "The amount of new claymores on Terminal. Higher = higher performance hit",
+                    new AcceptableValueRange<int>(0, 500),
+                    new ConfigurationManagerAttributes { })));
             ConfigEntries.Add(WoodsClaymoreAmount = Config.Bind(
                 MapSettings,
                 "Woods Claymore Count",
@@ -204,4 +221,3 @@ namespace DrakiaXYZ.Hazardifier.Utils
         }
     }
 }
-#endif

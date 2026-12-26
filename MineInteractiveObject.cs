@@ -1,24 +1,18 @@
 ﻿using UnityEngine;
 using EFT.Interactive;
-using System.Reflection;
-using HarmonyLib;
-using System.Linq;
+using System;
 using DrakiaXYZ.Hazardifier.Utils;
 
 namespace DrakiaXYZ.Hazardifier
 {
-    public class MineInteractiveObject
-#if !UNITY_EDITOR
-        : InteractableObject
-#else
-        : MonoBehaviour
-#endif
+    // The Unity project has a stub of this class for the prefabs, the namespace and class name need to match
+    public class MineInteractiveObject : InteractableObject
     {
-#if !UNITY_EDITOR
         private MineDirectional mineDirectional;
 
-        // We'll get the first boolean field, this should hopefully be the isDisarmed field
-        private static FieldInfo _isDisarmedField = AccessTools.GetDeclaredFields(typeof(MineDirectional)).FirstOrDefault(x => x.FieldType == typeof(bool));
+        public MineInteractiveObject(IntPtr pointer) : base(pointer)
+        {
+        }
 
         public void Awake()
         {
@@ -37,7 +31,7 @@ namespace DrakiaXYZ.Hazardifier
 
         public bool IsArmed()
         {
-            return !(bool)_isDisarmedField.GetValue(mineDirectional);
+            return !mineDirectional._cleared;
         }
 
         public void DisarmMine()
@@ -64,18 +58,5 @@ namespace DrakiaXYZ.Hazardifier
                 }
             }
         }
-#else
-
-        // For the Unity Editor, we just need a stub class to get access to the properties
-        public enum ESpecificInteractionContext
-        {
-            None,
-            LighthouseKeeperDoor
-        }
-
-        public ESpecificInteractionContext specificInteractionContext;
-        public float InteractionDot;
-        public Vector3 InteractionDirection;
-#endif
     }
 }

@@ -1,10 +1,10 @@
-﻿#if !UNITY_EDITOR
-using BepInEx.Logging;
-using Comfort.Common;
+﻿using Comfort.Common;
 using EFT;
 using EFT.Ballistics;
+using Il2CppInterop.Runtime.Attributes;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using DrakiaXYZ.Hazardifier.Utils;
 
@@ -12,18 +12,13 @@ namespace DrakiaXYZ.Hazardifier
 {
     internal class HazardifierComponent : MonoBehaviour
     {
-        protected ManualLogSource Logger { get; private set; }
         public static GameObject MineTemplatePrefab;
         public static GameObject MineTemplateAprilFoolsPrefab;
 
         private GameWorld GameWorld;
 
-        private HazardifierComponent()
+        public HazardifierComponent(IntPtr pointer) : base(pointer)
         {
-            if (Logger == null)
-            {
-                Logger = BepInEx.Logging.Logger.CreateLogSource(nameof(HazardifierComponent));
-            }
         }
 
         public void Awake()
@@ -31,11 +26,18 @@ namespace DrakiaXYZ.Hazardifier
             this.GameWorld = Singleton<GameWorld>.Instance;
             string mapName = this.GameWorld.MainPlayer.Location.ToLower();
 
+            // Without the prefabs we can still make the BSG mines shootable
+            bool prefabsLoaded = MineTemplatePrefab != null && MineTemplateAprilFoolsPrefab != null;
+            if (!prefabsLoaded)
+            {
+                HazardifierPlugin.LogSource.LogError("Mine prefabs aren't loaded, no new claymores will be created");
+            }
+
             // Replace BSG mines with our implementation
             var baseMines = MineDirectional.Mines.ToArray();
             foreach (var mine in baseMines)
             {
-                if (Settings.ConvertBsgClaymores.Value)
+                if (Settings.ConvertBsgClaymores.Value && prefabsLoaded)
                 {
                     ReplaceMine(mine);
                 }
@@ -45,7 +47,7 @@ namespace DrakiaXYZ.Hazardifier
                 }
             }
 
-            if (Settings.EnableNewClaymores.Value)
+            if (Settings.EnableNewClaymores.Value && prefabsLoaded)
             {
                 // Add our own custom mines
                 List<MinePoint> minePoints = GetPositions();
@@ -62,7 +64,7 @@ namespace DrakiaXYZ.Hazardifier
                     minePoints.RemoveAt(index);
                 }
 
-                Logger.LogDebug($"Created {mineCount} mines out of a potential {mineCount + minePoints.Count} points");
+                HazardifierPlugin.LogSource.LogDebug($"Created {mineCount} mines out of a potential {mineCount + minePoints.Count} points");
             }
         }
 
@@ -80,11 +82,15 @@ namespace DrakiaXYZ.Hazardifier
             {
                 return Settings.CustomsClaymoreAmount.Value;
             }
+            else if (mapName == "icebreaker")
+            {
+                return Settings.IcebreakerClaymoreAmount.Value;
+            }
             else if (mapName == "interchange")
             {
                 return Settings.InterchangeClaymoreAmount.Value;
             }
-            else if (mapName == "laboratory")
+            else if (mapName.StartsWith("laboratory"))
             {
                 return Settings.LabsClaymoreAmount.Value;
             }
@@ -104,15 +110,20 @@ namespace DrakiaXYZ.Hazardifier
             {
                 return Settings.StreetsClaymoreAmount.Value;
             }
+            else if (mapName.StartsWith("terminal"))
+            {
+                return Settings.TerminalClaymoreAmount.Value;
+            }
             else if (mapName == "woods")
             {
                 return Settings.WoodsClaymoreAmount.Value;
             }
 
-            Logger.LogError($"Error, unknown map {mapName}. Disabling claymores");
+            HazardifierPlugin.LogSource.LogError($"Error, unknown map {mapName}. Disabling claymores");
             return 0;
         }
 
+        [HideFromIl2Cpp]
         private List<MinePoint> GetPositions()
         {
             var botGame = Singleton<IBotGame>.Instance;
@@ -164,7 +175,13 @@ namespace DrakiaXYZ.Hazardifier
             mine.SetArmed(true);
 
             BallisticCollider collider = mineObject.GetComponentInChildren<BallisticCollider>();
-            collider.OnHitAction += OnMineShot;
+            collider.add_OnHitAction(new Action<DamageInfo>(OnMineShot));
+
+            // Add our interactive component if the bundle wasn't able to resolve it
+            if (mineObject.GetComponentInChildren<MineInteractiveObject>() == null)
+            {
+                mineObject.transform.Find("Interactive").gameObject.AddComponent<MineInteractiveObject>();
+            }
 
             return mine;
         }
@@ -185,18 +202,18 @@ namespace DrakiaXYZ.Hazardifier
             if (collider != null)
             {
                 var ballisticCollider = collider.gameObject.AddComponent<BallisticCollider>();
-                ballisticCollider.OnHitAction += OnMineShot;
+                ballisticCollider.add_OnHitAction(new Action<DamageInfo>(OnMineShot));
                 ballisticCollider.TypeOfMaterial = MaterialType.MetalThick;
                 ballisticCollider.PenetrationLevel = 100;
                 ballisticCollider.PenetrationChance = 1;
             }
             else
             {
-                Logger.LogError($"Unable to find collider for {mine}");
+                HazardifierPlugin.LogSource.LogError($"Unable to find collider for {mine}");
             }
         }
 
-        private void OnMineShot(DamageInfo damage)
+        private static void OnMineShot(DamageInfo damage)
         {
             var mine = damage.HittedBallisticCollider.GetComponentInParent<MineDirectional>();
             mine.Explosion();
@@ -216,4 +233,3 @@ namespace DrakiaXYZ.Hazardifier
         }
     }
 }
-#endif
